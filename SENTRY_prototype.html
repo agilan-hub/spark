@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SENTRY — Privileged Access Intelligence</title>
+<style>
+  :root{
+    --bg:#0A0D12;
+    --panel:#12161F;
+    --panel-2:#171C27;
+    --border:#232A38;
+    --text:#E7ECF2;
+    --muted:#7C8AA0;
+    --muted-2:#526078;
+    --critical:#F0475A;
+    --high:#F2A93B;
+    --medium:#F2C94C;
+    --low:#35C48D;
+    --accent:#4C8DFF;
+    --font-display:'Segoe UI Semibold','Helvetica Neue',Arial,sans-serif;
+    --font-body:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+    --font-mono:'Consolas','SF Mono','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:1400px;margin:0 auto;padding:22px 26px 40px;}
+
+  /* ---- Header ---- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    width:34px;height:34px;border-radius:8px;
+    background:linear-gradient(135deg,var(--accent),#7C5CFF);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-display);font-weight:700;font-size:15px;color:#fff;
+    flex-shrink:0;
+  }
+  .brand-text h1{font-family:var(--font-display);font-size:18px;margin:0;letter-spacing:0.2px;}
+  .brand-text p{margin:1px 0 0;font-size:11.5px;color:var(--muted);letter-spacing:0.4px;text-transform:uppercase;}
+  .status-cluster{display:flex;align-items:center;gap:18px;}
+  .live-pill{
+    display:flex;align-items:center;gap:7px;
+    background:rgba(53,196,141,0.1);
+    border:1px solid rgba(53,196,141,0.35);
+    color:var(--low);
+    padding:6px 12px;border-radius:20px;
+    font-size:12px;font-weight:600;letter-spacing:0.3px;
+  }
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--low);box-shadow:0 0 0 0 rgba(53,196,141,.6);animation:pulse 1.6s infinite;}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(53,196,141,.55);}
+    70%{box-shadow:0 0 0 7px rgba(53,196,141,0);}
+    100%{box-shadow:0 0 0 0 rgba(53,196,141,0);}
+  }
+  .clock{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);}
+
+  /* ---- KPI row ---- */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;}
+  .kpi{
+    background:var(--panel);border:1px solid var(--border);border-radius:10px;
+    padding:16px 18px;
+  }
+  .kpi-label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;}
+  .kpi-value{font-family:var(--font-display);font-size:26px;font-weight:600;}
+  .kpi-sub{font-size:11.5px;color:var(--muted-2);margin-top:4px;}
+  .kpi-value.crit{color:var(--critical);}
+  .kpi-value.high{color:var(--high);}
+
+  /* ---- Main grid ---- */
+  .maingrid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start;}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px;border-bottom:1px solid var(--border);
+  }
+  .panel-head h2{font-family:var(--font-display);font-size:14.5px;margin:0;font-weight:600;}
+  .panel-head .hint{font-size:11px;color:var(--muted-2);}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  thead th{
+    text-align:left;padding:9px 18px;color:var(--muted);
+    font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:0.4px;
+    border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--panel);
+  }
+  tbody td{padding:10px 18px;border-bottom:1px solid rgba(35,42,56,0.6);vertical-align:middle;}
+  tbody tr{cursor:pointer;transition:background .15s;}
+  tbody tr:hover{background:var(--panel-2);}
+  tbody tr.selected{background:rgba(76,141,255,0.08);}
+  .user-cell{display:flex;flex-direction:column;}
+  .user-name{font-weight:600;font-size:13px;}
+  .user-dept{font-size:11px;color:var(--muted-2);}
+  .risk-badge{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;
+  }
+  .risk-badge .dot{width:6px;height:6px;border-radius:50%;}
+  .risk-crit{background:rgba(240,71,90,0.12);color:var(--critical);}
+  .risk-crit .dot{background:var(--critical);}
+  .risk-high{background:rgba(242,169,59,0.12);color:var(--high);}
+  .risk-high .dot{background:var(--high);}
+  .risk-med{background:rgba(242,201,76,0.1);color:var(--medium);}
+  .risk-med .dot{background:var(--medium);}
+  .risk-low{background:rgba(53,196,141,0.1);color:var(--low);}
+  .risk-low .dot{background:var(--low);}
+  .score-num{font-family:var(--font-mono);font-weight:600;}
+  .mono{font-family:var(--font-mono);color:var(--muted);}
+  .tbody-scroll{max-height:560px;overflow-y:auto;}
+
+  /* ---- Tabs ---- */
+  .tabs{display:flex;gap:4px;}
+  .tab-btn{
+    background:transparent;border:1px solid var(--border);color:var(--muted);
+    padding:5px 11px;border-radius:6px;font-size:11.5px;font-weight:600;cursor:pointer;
+  }
+  .tab-btn.active{background:rgba(76,141,255,0.12);border-color:rgba(76,141,255,0.4);color:var(--accent);}
+
+  .alert-list{max-height:330px;overflow-y:auto;padding:6px;}
+  .alert-item{
+    padding:12px 12px;margin:6px;border-radius:8px;
+    background:var(--panel-2);border:1px solid var(--border);border-left:3px solid var(--critical);
+  }
+  .alert-item.high{border-left-color:var(--high);}
+  .alert-item .a-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;}
+  .alert-item .a-user{font-weight:600;font-size:13px;}
+  .alert-item .a-time{font-family:var(--font-mono);font-size:10.5px;color:var(--muted-2);}
+  .a-reasons{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+  .chip{
+    font-size:10px;padding:3px 8px;border-radius:5px;
+    background:rgba(240,71,90,0.08);color:#F0919E;border:1px solid rgba(240,71,90,0.25);
+  }
+  .empty-state{padding:30px 18px;text-align:center;color:var(--muted-2);font-size:12.5px;}
+
+  /* user detail */
+  .detail-body{padding:16px 18px;}
+  .detail-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;}
+  .detail-head h3{margin:0;font-family:var(--font-display);font-size:16px;}
+  .detail-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted);}
+  .factor-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .factor-label{width:130px;font-size:11.5px;color:var(--muted);flex-shrink:0;}
+  .factor-bar-bg{flex:1;height:6px;background:var(--panel-2);border-radius:4px;overflow:hidden;}
+  .factor-bar{height:100%;border-radius:4px;background:var(--critical);}
+  .factor-val{width:30px;text-align:right;font-family:var(--font-mono);font-size:11px;color:var(--muted);}
+  .spark-wrap{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 4px;}
+
+  /* stream */
+  .stream-wrap{margin-top:16px;}
+  .stream{
+    background:#080A0F;border:1px solid var(--border);border-radius:10px;
+    height:220px;overflow-y:auto;padding:10px 14px;font-family:var(--font-mono);font-size:11.5px;
+  }
+  .stream-line{padding:3px 0;color:var(--muted);border-bottom:1px dashed rgba(35,42,56,0.5);display:flex;gap:10px;}
+  .stream-line .t{color:var(--muted-2);flex-shrink:0;}
+  .stream-line .sev{width:8px;text-align:center;flex-shrink:0;}
+  .stream-line.crit{color:#F5949E;}
+  .stream-line.high{color:#F2C088;}
+  .stream-line.low{color:#7C8AA0;}
+
+  ::-webkit-scrollbar{width:7px;}
+  ::-webkit-scrollbar-thumb{background:#2A3241;border-radius:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  @media (max-width:900px){
+    .maingrid{grid-template-columns:1fr;}
+    .kpis{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div class="brand-text">
+        <h1>SENTRY</h1>
+        <p>Privileged Access &amp; Insider Threat Intelligence</p>
+      </div>
+    </div>
+    <div class="status-cluster">
+      <span class="clock" id="clock">--:--:--</span>
+      <span class="live-pill"><span class="live-dot"></span>LIVE MONITORING</span>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Privileged Users Monitored</div>
+      <div class="kpi-value" id="kpi-users">0</div>
+      <div class="kpi-sub" id="kpi-users-sub">across 6 departments</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Active Alerts</div>
+      <div class="kpi-value high" id="kpi-alerts">0</div>
+      <div class="kpi-sub">high &amp; critical risk events</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Critical Risk Users</div>
+      <div class="kpi-value crit" id="kpi-critical">0</div>
+      <div class="kpi-sub">score above threshold 75</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg. Fleet Risk Score</div>
+      <div class="kpi-value" id="kpi-avg">0</div>
+      <div class="kpi-sub" id="kpi-avg-sub">rolling 10-minute window</div>
+    </div>
+  </div>
+
+  <div class="maingrid">
+    <!-- LEFT: risk table -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Risk-Ranked Users</h2>
+        <span class="hint">click a row for detail</span>
+      </div>
+      <div class="tbody-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th><th>Role Tier</th><th>Last Action</th><th>Risk</th><th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="user-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RIGHT: tabs -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="right-title">Alert Feed</h2>
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-alerts" onclick="setTab('alerts')">Alerts</button>
+          <button class="tab-btn" id="tab-detail" onclick="setTab('detail')">User Detail</button>
+        </div>
+      </div>
+      <div id="view-alerts">
+        <div class="alert-list" id="alert-list"></div>
+      </div>
+      <div id="view-detail" style="display:none;">
+        <div class="detail-body" id="detail-body">
+          <div class="empty-state">Select a user from the table to view their risk breakdown.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stream-wrap">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Live Access Event Stream</h2>
+        <span class="hint">simulated privileged-access telemetry</span>
+      </div>
+      <div class="stream" id="stream"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   SENTRY — simulated privileged access + insider threat engine
+   All data below is synthetically generated for demo purposes.
+   ============================================================ */
+
+const DEPARTMENTS = ["Treasury Ops","Retail Banking","IT Administration","Cards & Payments","Risk & Compliance","DevOps Platform"];
+const RESOURCES_BY_DEPT = {
+  "Treasury Ops": ["core-banking-ledger","fx-settlement-db","treasury-reporting"],
+  "Retail Banking": ["customer-crm","loan-origination","branch-portal"],
+  "IT Administration": ["active-directory","domain-controller","backup-vault"],
+  "Cards & Payments": ["card-issuance-sys","payment-gateway","chargeback-db"],
+  "Risk & Compliance": ["aml-monitoring","audit-repository","kyc-database"],
+  "DevOps Platform": ["ci-cd-pipeline","secrets-manager","prod-k8s-cluster"]
+};
+const ACTIONS = [
+  {type:"login", weight:30, base:2},
+  {type:"file_access", weight:26, base:4},
+  {type:"report_view", weight:16, base:3},
+  {type:"config_change", weight:10, base:12},
+  {type:"privilege_escalation", weight:6, base:28},
+  {type:"data_export", weight:8, base:14},
+  {type:"permission_grant", weight:4, base:18}
+];
+const FIRST = ["Aarav","Meera","Rohan","Divya","Kabir","Sneha","Arjun","Priya","Vikram","Nisha","Rahul","Anjali","Karthik","Pooja","Sameer","Isha","Varun","Tanvi","Manish","Ritu"];
+const LAST = ["Sharma","Iyer","Reddy","Nair","Verma","Menon","Gupta","Rao","Pillai","Chatterjee"];
+
+let users = [];
+let events = [];
+let alerts = [];
+let selectedUserId = null;
+let activeTab = "alerts";
+let riskChart = null;
+
+function rand(a,b){return Math.random()*(b-a)+a;}
+function choice(arr){return arr[Math.floor(Math.random()*arr.length)];}
+function weightedAction(){
+  const total = ACTIONS.reduce((s,a)=>s+a.weight,0);
+  let r = Math.random()*total;
+  for(const a of ACTIONS){ if(r<a.weight) return a; r-=a.weight; }
+  return ACTIONS[0];
+}
+function pad(n){return n.toString().padStart(2,"0");}
+
+function initUsers(){
+  const NUM_USERS = 34;
+  const insiderCount = 5;
+  for(let i=0;i<NUM_USERS;i++){
+    const dept = choice(DEPARTMENTS);
+    const tierRoll = Math.random();
+    const tier = tierRoll<0.15 ? "Admin" : tierRoll<0.5 ? "Privileged" : "Standard";
+    users.push({
+      id:"u"+i,
+      name:FIRST[i%FIRST.length]+" "+LAST[(i*3)%LAST.length],
+      dept, tier,
+      normalHourStart:8, normalHourEnd:19,
+      score:rand(4,14),
+      history:[Array(20).fill(0).map(()=>rand(4,12))][0],
+      lastAction:"—",
+      lastActionTime:null,
+      insiderBias: i<insiderCount ? rand(0.35,0.6) : rand(0,0.05),
+      factors:{off_hours:0,escalation:0,large_export:0,new_device:0,unusual_resource:0,velocity:0},
+      recentEventTimes:[]
+    });
+  }
+}
+
+function scoreEvent(user, action, offHours, newDevice, unusualResource, exportMB){
+  let pts = 0;
+  const reasons = [];
+  if(offHours){ pts+=15; reasons.push("Off-hours access"); user.factors.off_hours++; }
+  if(action.type==="privilege_escalation"){ pts+=28; reasons.push("Privilege escalation"); user.factors.escalation++; }
+  if(action.type==="permission_grant"){ pts+=16; reasons.push("Permission grant issued"); }
+  if(exportMB>450){ pts+=22; reasons.push(`Large export (${Math.round(exportMB)}MB)`); user.factors.large_export++; }
+  if(newDevice){ pts+=15; reasons.push("Unrecognized device/IP"); user.factors.new_device++; }
+  if(unusualResource){ pts+=18; reasons.push("Access outside role scope"); user.factors.unusual_resource++; }
+
+  const now = Date.now();
+  user.recentEventTimes.push(now);
+  user.recentEventTimes = user.recentEventTimes.filter(t=>now-t<10*60*1000);
+  if(user.recentEventTimes.length>=5){ pts+=12; reasons.push("High-velocity action burst"); user.factors.velocity++; }
+
+  if(reasons.length>=3) pts+=15; // compounding pattern bonus
+  pts += action.base*0.4;
+  return {pts, reasons};
+}
+
+function generateEvent(){
+  const insiderRoll = Math.random();
+  let user;
+  const insiderPool = users.filter(u=>u.insiderBias>0.1);
+  if(insiderRoll<0.32 && insiderPool.length){
+    user = choice(insiderPool);
+  } else {
+    user = choice(users);
+  }
+
+  const action = weightedAction();
+  const hour = new Date().getHours() + Math.random()*rand(-1,1);
+  let simulatedHour = Math.random()<user.insiderBias+0.12 ? choice([0,1,2,3,4,22,23]) : Math.floor(rand(user.normalHourStart, user.normalHourEnd));
+  const offHours = simulatedHour < user.normalHourStart || simulatedHour > user.normalHourEnd;
+
+  const newDevice = Math.random() < (user.insiderBias*0.8 + 0.04);
+  const deptResources = RESOURCES_BY_DEPT[user.dept];
+  const allResources = Object.values(RESOURCES_BY_DEPT).flat();
+  const unusualResource = Math.random() < (user.insiderBias*0.7 + 0.05);
+  const resource = unusualResource ? choice(allResources.filter(r=>!deptResources.includes(r))) : choice(deptResources);
+  const exportMB = action.type==="data_export" ? rand(20, user.insiderBias>0.2 ? 1800 : 300) : 0;
+
+  const {pts, reasons} = scoreEvent(user, action, offHours, newDevice, unusualResource, exportMB);
+
+  user.score = Math.max(2, user.score*0.965 + pts*0.55);
+  user.history.push(user.score);
+  if(user.history.length>24) user.history.shift();
+  user.lastAction = action.type.replace(/_/g," ");
+  user.lastActionTime = new Date();
+
+  const ev = {
+    id:"e"+Math.random().toString(36).slice(2,8),
+    time:new Date(),
+    user, action:action.type, resource, offHours, exportMB, reasons, pts
+  };
+  events.unshift(ev);
+  if(events.length>60) events.pop();
+
+  if(user.score>=50 && reasons.length>0){
+    alerts.unshift({
+      id:ev.id, user, time:ev.time, score:user.score,
+      severity: user.score>=75 ? "critical":"high",
+      reasons: [...new Set(reasons)]
+    });
+    if(alerts.length>25) alerts.pop();
+  }
+  return ev;
+}
+
+function riskLevel(score){
+  if(score>=75) return {label:"Critical", cls:"risk-crit"};
+  if(score>=50) return {label:"High", cls:"risk-high"};
+  if(score>=25) return {label:"Medium", cls:"risk-med"};
+  return {label:"Low", cls:"risk-low"};
+}
+
+function renderTable(){
+  const sorted = [...users].sort((a,b)=>b.score-a.score);
+  const tbody = document.getElementById("user-table-body");
+  tbody.innerHTML = sorted.map(u=>{
+    const lvl = riskLevel(u.score);
+    const sel = u.id===selectedUserId ? "selected" : "";
+    return `<tr class="${sel}" onclick="selectUser('${u.id}')">
+      <td><div class="user-cell"><span class="user-name">${u.name}</span><span class="user-dept">${u.dept} · ${u.tier}</span></div></td>
+      <td class="mono">${u.tier}</td>
+      <td class="mono">${u.lastAction}</td>
+      <td><span class="risk-badge ${lvl.cls}"><span class="dot"></span>${lvl.label}</span></td>
+      <td class="score-num">${u.score.toFixed(1)}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("kpi-users").textContent = users.length;
+  document.getElementById("kpi-alerts").textContent = alerts.length;
+  document.getElementById("kpi-critical").textContent = users.filter(u=>u.score>=75).length;
+  const avg = users.reduce((s,u)=>s+u.score,0)/users.length;
+  document.getElementById("kpi-avg").textContent = avg.toFixed(1);
+}
+
+function renderAlerts(){
+  const list = document.getElementById("alert-list");
+  if(alerts.length===0){
+    list.innerHTML = `<div class="empty-state">No high-risk alerts yet. Monitoring in progress…</div>`;
+    return;
+  }
+  list.innerHTML = alerts.slice(0,20).map(a=>`
+    <div class="alert-item ${a.severity}">
+      <div class="a-top">
+        <span class="a-user">${a.user.name}</span>
+        <span class="a-time">${pad(a.time.getHours())}:${pad(a.time.getMinutes())}:${pad(a.time.getSeconds())}</span>
+      </div>
+      <div class="mono" style="font-size:11px;color:var(--muted);">Risk score ${a.score.toFixed(1)} · ${a.severity==="critical"?"CRITICAL":"HIGH"}</div>
+      <div class="a-reasons">${a.reasons.map(r=>`<span class="chip">${r}</span>`).join("")}</div>
+    </div>
+  `).join("");
+}
+
+function renderStream(){
+  const el = document.getElementById("stream");
+  el.innerHTML = events.slice(0,40).map(ev=>{
+    const sevClass = ev.pts>=45 ? "crit" : ev.pts>=22 ? "high" : "low";
+    const t = `${pad(ev.time.getHours())}:${pad(ev.time.getMinutes())}:${pad(ev.time.getSeconds())}`;
+    const flag = ev.offHours ? " [off-hours]" : "";
+    const exp = ev.exportMB>0 ? ` ${Math.round(ev.exportMB)}MB` : "";
+    return `<div class="stream-line ${sevClass}"><span class="t">${t}</span><span class="sev">${sevClass==="crit"?"●":sevClass==="high"?"▲":"·"}</span><span>${ev.user.name} → ${ev.action}${exp} on ${ev.resource}${flag}</span></div>`;
+  }).join("");
+}
+
+function selectUser(id){
+  selectedUserId = id;
+  setTab("detail");
+  renderTable();
+  renderDetail();
+}
+
+function renderDetail(){
+  const body = document.getElementById("detail-body");
+  const user = users.find(u=>u.id===selectedUserId);
+  if(!user){
+    body.innerHTML = `<div class="empty-state">Select a user from the table to view their risk breakdown.</div>`;
+    return;
+  }
+  const lvl = riskLevel(user.score);
+  const maxFactor = Math.max(1,...Object.values(user.factors));
+  const factorRows = Object.entries(user.factors).map(([k,v])=>{
+    const label = ({off_hours:"Off-hours access",escalation:"Privilege escalation",large_export:"Large data export",new_device:"New device/IP",unusual_resource:"Out-of-scope access",velocity:"Action velocity"})[k];
+    const pct = Math.min(100,(v/maxFactor)*100);
+    return `<div class="factor-row">
+      <div class="factor-label">${label}</div>
+      <div class="factor-bar-bg"><div class="factor-bar" style="width:${pct}%;"></div></div>
+      <div class="factor-val">${v}</div>
+    </div>`;
+  }).join("");
+
+  body.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <h3>${user.name}</h3>
+        <p>${user.dept} · ${user.tier} tier</p>
+      </div>
+      <span class="risk-badge ${lvl.cls}" style="font-size:12px;padding:5px 12px;"><span class="dot"></span>${lvl.label} · ${user.score.toFixed(1)}</span>
+    </div>
+    <div style="font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:8px;">Risk Score Trend (last 24 ticks)</div>
+    <div class="spark-wrap">${sparkline(user.history)}</div>
+    <div style="height:16px;"></div>
+    <div style="font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px;">Contributing Factors (event count)</div>
+    ${factorRows}
+  `;
+}
+
+function sparkline(history){
+  const w=320, h=110, pad=8;
+  const max=100, min=0;
+  const pts = history.map((v,i)=>{
+    const x = pad + (i/(history.length-1))*(w-2*pad);
+    const y = h-pad - ((v-min)/(max-min))*(h-2*pad);
+    return [x,y];
+  });
+  const line = pts.map(p=>p.join(",")).join(" ");
+  const area = `${pad},${h-pad} ` + line + ` ${w-pad},${h-pad}`;
+  const last = pts[pts.length-1];
+  const lastVal = history[history.length-1];
+  const color = lastVal>=75 ? "#F0475A" : lastVal>=50 ? "#F2A93B" : lastVal>=25 ? "#F2C94C" : "#35C48D";
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none">
+    <polyline points="${area}" fill="${color}" opacity="0.12" stroke="none"/>
+    <polyline points="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="3.2" fill="${color}"/>
+    <line x1="${pad}" y1="${h-pad-((25-min)/(max-min))*(h-2*pad)}" x2="${w-pad}" y2="${h-pad-((25-min)/(max-min))*(h-2*pad)}" stroke="#232A38" stroke-dasharray="3,3"/>
+    <line x1="${pad}" y1="${h-pad-((75-min)/(max-min))*(h-2*pad)}" x2="${w-pad}" y2="${h-pad-((75-min)/(max-min))*(h-2*pad)}" stroke="#232A38" stroke-dasharray="3,3"/>
+  </svg>`;
+}
+
+function setTab(tab){
+  activeTab = tab;
+  document.getElementById("tab-alerts").classList.toggle("active", tab==="alerts");
+  document.getElementById("tab-detail").classList.toggle("active", tab==="detail");
+  document.getElementById("view-alerts").style.display = tab==="alerts" ? "block":"none";
+  document.getElementById("view-detail").style.display = tab==="detail" ? "block":"none";
+  document.getElementById("right-title").textContent = tab==="alerts" ? "Alert Feed" : "User Detail";
+  if(tab==="detail") renderDetail();
+}
+
+function tick(){
+  const n = Math.random()<0.4 ? 2 : 1;
+  for(let i=0;i<n;i++) generateEvent();
+  renderTable();
+  renderAlerts();
+  renderStream();
+  if(activeTab==="detail") renderDetail();
+}
+
+function updateClock(){
+  const d = new Date();
+  document.getElementById("clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+initUsers();
+for(let i=0;i<14;i++) generateEvent();
+renderTable();
+renderAlerts();
+renderStream();
+updateClock();
+setInterval(updateClock,1000);
+setInterval(tick,1400);
+window.selectUser = selectUser;
+window.setTab = setTab;
+</script>
+</body>
+</html>
